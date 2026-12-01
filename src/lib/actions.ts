@@ -88,17 +88,6 @@ export async function registerAction(
   redirect("/");
 }
 
-export async function loginDemoAdminAction(formData: FormData): Promise<void> {
-  const profile = await getProfileByEmail(DEMO_ADMIN_EMAIL);
-  if (!profile) {
-    redirect("/masuk");
-  }
-  await setSessionCookie(profile.id);
-  revalidatePath("/", "layout");
-  const nextPath = String(formData.get("next") || "/");
-  redirect(nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/");
-}
-
 export async function logoutAction(): Promise<void> {
   await clearSessionCookie();
   revalidatePath("/", "layout");

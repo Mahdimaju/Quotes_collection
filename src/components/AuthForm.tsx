@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import {
   loginAction,
-  loginDemoAdminAction,
   registerAction,
   type ActionResult,
 } from "@/lib/actions";
@@ -26,7 +25,7 @@ export function AuthForm({ nextPath }: AuthFormProps) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-6">
+    <div className="mx-auto w-full max-w-md">
       <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8">
         <div
           role="tablist"
@@ -222,38 +221,6 @@ export function AuthForm({ nextPath }: AuthFormProps) {
             </button>
           </form>
         )}
-
-        {/* TODO: Aktifkan tombol Google OAuth saat kredensial Supabase GoTrue telah dikonfigurasi */}
-        <div className="mt-6 border-t border-[var(--border-subtle)] pt-5">
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="flex min-h-[44px] w-full items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 text-[0.875rem] font-medium text-[var(--text-muted)] opacity-75"
-          >
-            Masuk dengan Google (Segera hadir, perlu koneksi Supabase OAuth)
-          </button>
-        </div>
-      </div>
-
-      {/* Akses Demo Lokal yang jujur & transparan */}
-      <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-5">
-        <p className="text-[0.8125rem] font-semibold text-[var(--text-primary)]">
-          Mode Evaluasi Lokal (Akun Kurator Demo)
-        </p>
-        <p className="mt-1 text-[0.8125rem] leading-[1.55] text-[var(--text-secondary)]">
-          Untuk menguji fitur tulis kutipan, koleksi, dan dashboard moderasi admin tanpa
-          mendaftar akun baru, masuk menggunakan akun kurator lokal bawaan.
-        </p>
-        <form action={loginDemoAdminAction} className="mt-3">
-          <input type="hidden" name="next" value={nextPath} />
-          <button
-            type="submit"
-            className="editorial-transition flex min-h-[44px] w-full items-center justify-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-[0.875rem] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-          >
-            Masuk sebagai Kurator Demo
-          </button>
-        </form>
       </div>
     </div>
   );
