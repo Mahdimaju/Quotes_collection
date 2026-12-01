@@ -74,18 +74,18 @@ export function NavbarClient({ user }: NavbarClientProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 border-b border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--bg-canvas)_95%,transparent)]">
+      <header className="sticky top-0 z-40 h-16 border-b border-[var(--border-subtle)] bg-[color-mix(in_srgb,var(--bg-canvas)_96%,transparent)] backdrop-blur-[6px]">
         <div className="editorial-container flex h-full items-center justify-between gap-3">
           {/* Kiri: Logo Teks */}
           <Link
             href="/"
-            className="editorial-transition flex min-h-[44px] items-center font-serif text-[1.25rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
+            className="editorial-transition flex min-h-[44px] shrink-0 items-center font-serif text-[1.25rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)] hover:text-[var(--accent-primary)]"
           >
             Loka Hikmah
           </Link>
 
           {/* Tengah: Navigasi Desktop */}
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 md:flex lg:gap-1">
             {NAV_LINKS.map((item) => {
               const active = isActive(item.href);
               return (
@@ -93,7 +93,7 @@ export function NavbarClient({ user }: NavbarClientProps) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`editorial-transition relative flex min-h-[44px] items-center px-3.5 text-[0.875rem] ${
+                  className={`editorial-transition relative flex min-h-[44px] items-center px-2.5 text-[0.875rem] lg:px-3.5 ${
                     active
                       ? "font-semibold text-[var(--text-primary)]"
                       : "font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -103,7 +103,7 @@ export function NavbarClient({ user }: NavbarClientProps) {
                   {active ? (
                     <span
                       aria-hidden="true"
-                      className="absolute right-3.5 bottom-1 left-3.5 h-[2px] bg-[var(--accent-primary)]"
+                      className="absolute right-2.5 bottom-1 left-2.5 h-[2px] bg-[var(--accent-primary)] lg:right-3.5 lg:left-3.5"
                     />
                   ) : null}
                 </Link>
@@ -113,7 +113,7 @@ export function NavbarClient({ user }: NavbarClientProps) {
               <Link
                 href="/admin"
                 aria-current={isActive("/admin") ? "page" : undefined}
-                className={`editorial-transition relative flex min-h-[44px] items-center px-3.5 text-[0.875rem] ${
+                className={`editorial-transition relative flex min-h-[44px] items-center px-2.5 text-[0.875rem] lg:px-3.5 ${
                   isActive("/admin")
                     ? "font-semibold text-[var(--text-primary)]"
                     : "font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -123,7 +123,7 @@ export function NavbarClient({ user }: NavbarClientProps) {
                 {isActive("/admin") ? (
                   <span
                     aria-hidden="true"
-                    className="absolute right-3.5 bottom-1 left-3.5 h-[2px] bg-[var(--accent-primary)]"
+                    className="absolute right-2.5 bottom-1 left-2.5 h-[2px] bg-[var(--accent-primary)] lg:right-3.5 lg:left-3.5"
                   />
                 ) : null}
               </Link>
@@ -165,7 +165,7 @@ export function NavbarClient({ user }: NavbarClientProps) {
 
             <Link
               href="/tulis"
-              className="editorial-transition hidden min-h-[44px] items-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[0.875rem] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] md:inline-flex"
+              className="editorial-transition hidden min-h-[44px] shrink-0 items-center rounded-[8px] bg-[var(--accent-primary)] px-3 text-[0.875rem] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] md:inline-flex lg:px-4"
             >
               Tulis Kutipan
             </Link>
@@ -180,15 +180,17 @@ export function NavbarClient({ user }: NavbarClientProps) {
                   aria-expanded={accountMenuOpen}
                   aria-haspopup="menu"
                   aria-label={`Menu akun ${user.fullName}`}
-                  className="editorial-transition flex h-11 items-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[0.8125rem] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                  className="editorial-transition flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[0.8125rem] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] lg:px-2.5"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--bg-subtle)] font-serif text-[0.875rem] font-semibold text-[var(--text-primary)]"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bg-subtle)] font-serif text-[0.875rem] font-semibold text-[var(--text-primary)]"
                   >
                     {userInitial}
                   </span>
-                  <span className="max-w-[96px] truncate">{user.username}</span>
+                  <span className="hidden max-w-[96px] truncate lg:inline">
+                    {user.username}
+                  </span>
                 </button>
 
                 {accountMenuOpen ? (
