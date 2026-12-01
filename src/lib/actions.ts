@@ -10,7 +10,6 @@ import {
   verifyPassword,
 } from "./auth";
 import {
-  DEMO_ADMIN_EMAIL,
   deleteQuoteRecord,
   editQuoteRecord,
   getProfileByEmail,
