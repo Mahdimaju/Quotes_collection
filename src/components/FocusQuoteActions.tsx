@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toggleBookmarkAction, toggleLikeAction } from "@/lib/actions";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import type { EnrichedQuote } from "@/lib/types";
 import { ExportCardModal } from "./ExportCardModal";
 import {
@@ -79,12 +80,12 @@ export function FocusQuoteActions({ quote }: FocusQuoteActionsProps) {
   }
 
   async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(`"${quote.content}" (${quote.authorName})`);
+    const ok = await copyTextToClipboard(`"${quote.content}" (${quote.authorName})`);
+    if (ok) {
       setCopied(true);
       showToast("Kutipan disalin ke papan klip");
       setTimeout(() => setCopied(false), 1500);
-    } catch {
+    } else {
       showToast("Gagal menyalin teks di browser ini.");
     }
   }

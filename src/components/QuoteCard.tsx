@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toggleBookmarkAction, toggleLikeAction } from "@/lib/actions";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import type { EnrichedQuote } from "@/lib/types";
 import { ExportCardModal } from "./ExportCardModal";
 import {
@@ -95,12 +96,12 @@ export function QuoteCard({
   async function handleCopy() {
     if (previewMode) return;
     const formatted = `"${quote.content}" (${quote.authorName})`;
-    try {
-      await navigator.clipboard.writeText(formatted);
+    const ok = await copyTextToClipboard(formatted);
+    if (ok) {
       setCopied(true);
       showToast("Kutipan disalin ke papan klip");
       setTimeout(() => setCopied(false), 1500);
-    } catch {
+    } else {
       showToast("Tidak dapat menyalin teks di browser ini.");
     }
   }
