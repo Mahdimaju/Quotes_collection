@@ -1,26 +1,220 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Light Mode: Warm Archival Paper (WCAG AA verified) */
+  --bg-canvas: #F9F7F2;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1ECE1;
+
+  --border-subtle: #E8E2D5;
+  --border-card-hover: #C8BDA9;
+  --border-strong: #8A8175;
+
+  --text-primary: #1C1917;
+  --text-secondary: #57534E;
+  --text-muted: #5F5A54;
+
+  --accent-primary: #8C3B2B;
+  --accent-hover: #732E20;
+  --accent-fg: #FFFFFF;
+
+  /* Semantic Badges */
+  --badge-archive-bg: #EBF2EE;
+  --badge-archive-text: #2C4A3E;
+  --badge-community-bg: #F7EFE2;
+  --badge-community-text: #7D521B;
+
+  --success-bg: #EBF2EE;
+  --success-text: #1E5A3B;
+  --danger-bg: #FBECE9;
+  --danger-text: #8C2B1E;
+}
+
+.dark {
+  /* Dark Mode: Night Study Room (WCAG AA verified) */
+  --bg-canvas: #141210;
+  --bg-surface: #1E1B18;
+  --bg-subtle: #27231F;
+
+  --border-subtle: #2E2924;
+  --border-card-hover: #524940;
+  --border-strong: #786F64;
+
+  --text-primary: #F2EFE9;
+  --text-secondary: #B5AFA9;
+  --text-muted: #9E978F;
+
+  --accent-primary: #D47A6A;
+  --accent-hover: #E08E7F;
+  --accent-fg: #141210;
+
+  /* Semantic Badges (Dark) */
+  --badge-archive-bg: #1B2B24;
+  --badge-archive-text: #86BFA8;
+  --badge-community-bg: #2E2416;
+  --badge-community-text: #E2B36B;
+
+  --success-bg: #1B2B24;
+  --success-text: #86BFA8;
+  --danger-bg: #351E1B;
+  --danger-text: #F2A295;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), "Newsreader", Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+
+  /* Antislop R-39: pointer cursor base layer for every interactive control */
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* Antislop R-32 & design.md §7: high-contrast visible focus ring */
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.skip-link {
+  position: absolute;
+  top: -120px;
+  left: 16px;
+  z-index: 100;
+  background-color: var(--accent-primary);
+  color: var(--accent-fg);
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Editorial utilities */
+.editorial-container {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+@media (min-width: 768px) {
+  .editorial-container {
+    padding-inline: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .editorial-container {
+    padding-inline: 32px;
+  }
+}
+
+.reading-measure {
+  max-width: 62ch;
+}
+
+.editorial-transition {
+  transition-property: color, background-color, border-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.modal-transition {
+  transition-property: opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Subtle archival paper grain texture for Hero parallax backdrop (design.md §6.1) */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.045;
+}
+
+.dark .paper-grain {
+  opacity: 0.055;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Quiet archival skeleton (design.md §7: no flashy shimmer) */
+.archival-skeleton {
+  background-color: var(--bg-subtle);
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  [data-parallax-layer] {
+    transform: none !important;
+    opacity: 1 !important;
+  }
 }
