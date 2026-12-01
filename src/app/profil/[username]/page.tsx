@@ -13,7 +13,7 @@ export async function generateMetadata({
   params: Promise<{ username: string }>;
 }): Promise<Metadata> {
   const { username } = await params;
-  const data = getUserQuotesByUsername(username);
+  const data = await getUserQuotesByUsername(username);
   if (!data) return { title: "Profil Tidak Ditemukan" };
   return {
     title: `${data.profile.fullName} (@${data.profile.username})`,
@@ -31,10 +31,10 @@ async function ProfileContent({
     params,
     getSessionUserId(),
   ]);
-  const data = getUserQuotesByUsername(username, currentUserId);
+  const data = await getUserQuotesByUsername(username, currentUserId);
   if (!data) notFound();
 
-  const currentUser = currentUserId ? getProfileById(currentUserId) : null;
+  const currentUser = currentUserId ? await getProfileById(currentUserId) : null;
   const isOwnProfile = currentUserId === data.profile.id;
   const canManage = isOwnProfile || currentUser?.role === "admin";
   const initial = data.profile.fullName.trim().charAt(0).toUpperCase();

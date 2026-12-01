@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 async function FiguresContent() {
   await connection();
-  const figures = getAllFigures();
+  const figures = await getAllFigures();
   return <FiguresDirectory figures={figures} />;
 }
 

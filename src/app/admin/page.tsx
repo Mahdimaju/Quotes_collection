@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 async function AdminContent() {
   await connection();
   const userId = await getSessionUserId();
-  const user = userId ? getProfileById(userId) : null;
+  const user = userId ? await getProfileById(userId) : null;
 
   if (!user || user.role !== "admin") {
     return (
@@ -45,8 +45,10 @@ async function AdminContent() {
     );
   }
 
-  const reports = getAdminReports();
-  const figures = getAllFigures();
+  const [reports, figures] = await Promise.all([
+    getAdminReports(),
+    getAllFigures(),
+  ]);
   return <AdminDashboardClient reports={reports} figures={figures} />;
 }
 

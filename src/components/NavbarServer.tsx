@@ -46,7 +46,7 @@ function NavbarFallback() {
 
 async function NavbarWithSession() {
   const userId = await getSessionUserId();
-  const user = userId ? getProfileById(userId) : null;
+  const user = userId ? await getProfileById(userId) : null;
   return <NavbarClient user={user} />;
 }
 

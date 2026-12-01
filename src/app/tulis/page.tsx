@@ -18,7 +18,7 @@ async function ComposeGate() {
   if (!userId) {
     redirect("/masuk?next=/tulis");
   }
-  const user = getProfileById(userId);
+  const user = await getProfileById(userId);
   if (!user) {
     redirect("/masuk?next=/tulis");
   }

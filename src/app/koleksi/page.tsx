@@ -17,7 +17,7 @@ async function KoleksiContent() {
   if (!userId) {
     redirect("/masuk?next=/koleksi");
   }
-  const { bookmarked, liked } = getUserCollections(userId);
+  const { bookmarked, liked } = await getUserCollections(userId);
   return <CollectionsTabs bookmarked={bookmarked} liked={liked} />;
 }
 

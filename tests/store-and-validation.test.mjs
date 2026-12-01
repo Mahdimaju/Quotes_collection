@@ -84,15 +84,15 @@ test("Zod schemas enforce quote and user boundaries", () => {
   );
 });
 
-test("archive seeding, user quotes CRUD, likes, bookmarks, and moderation work end-to-end", () => {
-  const figures = getAllFigures();
+test("archive seeding, user quotes CRUD, likes, bookmarks, and moderation work end-to-end", async () => {
+  const figures = await getAllFigures();
   assert.ok(figures.length >= 16);
 
-  const hero = getQuoteOfTheDay(null, new Date("2026-12-01T00:00:00.000Z"));
+  const hero = await getQuoteOfTheDay(null, new Date("2026-12-01T00:00:00.000Z"));
   assert.ok(hero);
   assert.equal(hero.sourceType, "archive");
 
-  const reg = registerProfile({
+  const reg = await registerProfile({
     fullName: "Alya Pratama",
     username: "alya_p",
     email: "alya@example.com",
@@ -101,28 +101,28 @@ test("archive seeding, user quotes CRUD, likes, bookmarks, and moderation work e
   assert.equal(reg.ok, true);
   if (!reg.ok) return;
 
-  const created = insertCommunityQuote({
+  const created = await insertCommunityQuote({
     userId: reg.profile.id,
     content: "Ketenangan bukan ketiadaan riuh, melainkan kejernihan memilih arah.",
     sourceReference: "Catatan Pribadi",
     tags: ["Kehidupan", "Stoikisme"],
   });
 
-  const communityList = queryQuotes({ source: "community" }, reg.profile.id);
+  const communityList = await queryQuotes({ source: "community" }, reg.profile.id);
   assert.equal(communityList.length, 1);
   assert.equal(communityList[0].id, created.id);
 
-  const likeRes = toggleQuoteLike(reg.profile.id, created.id);
+  const likeRes = await toggleQuoteLike(reg.profile.id, created.id);
   assert.deepEqual(likeRes, { liked: true, likesCount: 1 });
 
-  const bmRes = toggleQuoteBookmark(reg.profile.id, created.id);
+  const bmRes = await toggleQuoteBookmark(reg.profile.id, created.id);
   assert.deepEqual(bmRes, { bookmarked: true });
 
-  const col = getUserCollections(reg.profile.id);
+  const col = await getUserCollections(reg.profile.id);
   assert.equal(col.bookmarked.length, 1);
   assert.equal(col.liked.length, 1);
 
-  const editRes = editQuoteRecord({
+  const editRes = await editQuoteRecord({
     quoteId: created.id,
     actorId: reg.profile.id,
     isAdmin: false,
@@ -132,7 +132,7 @@ test("archive seeding, user quotes CRUD, likes, bookmarks, and moderation work e
   });
   assert.equal(editRes.ok, true);
 
-  const rep = insertReport({
+  const rep = await insertReport({
     quoteId: created.id,
     reporterId: reg.profile.id,
     reason: "Pengujian alur moderasi laporan komunitas.",
@@ -140,16 +140,16 @@ test("archive seeding, user quotes CRUD, likes, bookmarks, and moderation work e
   assert.equal(rep.ok, true);
   if (!rep.ok) return;
 
-  const hideRes = updateReportAndQuoteStatus({
+  const hideRes = await updateReportAndQuoteStatus({
     reportId: rep.report.id,
     reportStatus: "resolved",
     quoteStatus: "hidden",
   });
   assert.equal(hideRes.ok, true);
-  assert.equal(queryQuotes({ source: "community" }).length, 0);
-  assert.equal(getAdminReports().length, 1);
+  assert.equal((await queryQuotes({ source: "community" })).length, 0);
+  assert.equal((await getAdminReports()).length, 1);
 
-  const delRes = deleteQuoteRecord({
+  const delRes = await deleteQuoteRecord({
     quoteId: created.id,
     actorId: reg.profile.id,
     isAdmin: false,

@@ -40,8 +40,10 @@ async function HomeContent({
     year: "numeric",
   }).format(now);
 
-  const heroQuote = getQuoteOfTheDay(userId, now);
-  const quotes = queryQuotes({}, userId);
+  const [heroQuote, quotes] = await Promise.all([
+    getQuoteOfTheDay(userId, now),
+    queryQuotes({}, userId),
+  ]);
 
   const initialTopic = typeof params.topic === "string" ? params.topic : "";
   const initialEra = typeof params.era === "string" ? params.era : "";

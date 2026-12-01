@@ -20,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const quote = getQuoteById(id);
+  const quote = await getQuoteById(id);
   if (!quote) {
     return { title: "Kutipan Tidak Ditemukan" };
   }
@@ -41,10 +41,10 @@ async function QuoteDetailContent({
 }) {
   await connection();
   const [{ id }, userId] = await Promise.all([params, getSessionUserId()]);
-  const quote = getQuoteById(id, userId);
+  const quote = await getQuoteById(id, userId);
   if (!quote) notFound();
 
-  const related = getRelatedQuotes(quote, userId, 4);
+  const related = await getRelatedQuotes(quote, userId, 4);
   const isArchive = quote.sourceType === "archive";
 
   return (

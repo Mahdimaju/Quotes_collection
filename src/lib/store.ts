@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { hashPassword } from "./crypto";
 import { SEED_CURATOR_ID, SEED_FIGURES, SEED_QUOTES } from "./seed";
 import type {
@@ -17,15 +18,39 @@ import type {
   StoreData,
 } from "./types";
 
-// shortcut: JSON file store for zero-config local execution; switch to Supabase client via supabase/schema.sql when DB env is configured
 const DEFAULT_STORE_PATH = path.join(process.cwd(), "data", "loka-hikmah.json");
+
+export const DEMO_ADMIN_EMAIL = "kurator@lokahikmah.local";
+export const DEMO_ADMIN_PASSWORD = "kurator-demo-2026";
 
 function getStorePath(): string {
   return process.env.LOKA_STORE_PATH || DEFAULT_STORE_PATH;
 }
 
-export const DEMO_ADMIN_EMAIL = "kurator@lokahikmah.local";
-export const DEMO_ADMIN_PASSWORD = "kurator-demo-2026";
+function getSupabaseConfig(): {
+  url: string;
+  key: string;
+  secret: string;
+} | null {
+  if (process.env.LOKA_STORE_PATH) return null;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const secret = process.env.LOKA_DB_SECRET;
+  if (!url || !key || !secret) return null;
+  return { url, key, secret };
+}
+
+let cachedClient: SupabaseClient | null = null;
+function getSupabaseClient(): { client: SupabaseClient; secret: string } | null {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  if (!cachedClient) {
+    cachedClient = createClient(cfg.url, cfg.key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return { client: cachedClient, secret: cfg.secret };
+}
 
 function createInitialStore(): StoreData {
   const curatorProfile: Profile = {
@@ -49,11 +74,11 @@ function createInitialStore(): StoreData {
   };
 }
 
-export function readStore(): StoreData {
+function readLocalStore(): StoreData {
   const storePath = getStorePath();
   if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
     const initial = createInitialStore();
-    writeStore(initial);
+    writeLocalStore(initial);
     return initial;
   }
   try {
@@ -61,18 +86,18 @@ export function readStore(): StoreData {
     const parsed = JSON.parse(raw) as StoreData;
     if (!parsed || !Array.isArray(parsed.quotes) || !Array.isArray(parsed.figures)) {
       const initial = createInitialStore();
-      writeStore(initial);
+      writeLocalStore(initial);
       return initial;
     }
     return parsed;
   } catch {
     const initial = createInitialStore();
-    writeStore(initial);
+    writeLocalStore(initial);
     return initial;
   }
 }
 
-export function writeStore(data: StoreData): void {
+function writeLocalStore(data: StoreData): void {
   const storePath = getStorePath();
   const dir = path.dirname(storePath);
   if (!fs.existsSync(dir)) {
@@ -81,6 +106,19 @@ export function writeStore(data: StoreData): void {
   const tmpPath = `${storePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf8");
   fs.renameSync(tmpPath, storePath);
+}
+
+async function loadStore(): Promise<StoreData> {
+  const sb = getSupabaseClient();
+  if (!sb) return readLocalStore();
+
+  const { data, error } = await sb.client.rpc("loka_get_state", {
+    p_secret: sb.secret,
+  });
+  if (error || !data) {
+    throw new Error(`Supabase loka_get_state gagal: ${error?.message || "kosong"}`);
+  }
+  return data as StoreData;
 }
 
 export function toPublicProfile(profile: Profile): PublicProfile {
@@ -157,21 +195,23 @@ function enrichQuote(
   };
 }
 
-export function getProfileById(id: string): PublicProfile | null {
-  const store = readStore();
+export async function getProfileById(id: string): Promise<PublicProfile | null> {
+  const store = await loadStore();
   const found = store.profiles.find((p) => p.id === id);
   return found ? toPublicProfile(found) : null;
 }
 
-export function getProfileByUsername(username: string): PublicProfile | null {
-  const store = readStore();
+export async function getProfileByUsername(
+  username: string
+): Promise<PublicProfile | null> {
+  const store = await loadStore();
   const normalized = username.toLowerCase();
   const found = store.profiles.find((p) => p.username.toLowerCase() === normalized);
   return found ? toPublicProfile(found) : null;
 }
 
-export function getProfileByEmail(email: string): Profile | null {
-  const store = readStore();
+export async function getProfileByEmail(email: string): Promise<Profile | null> {
+  const store = await loadStore();
   const normalized = email.toLowerCase();
   return store.profiles.find((p) => p.email.toLowerCase() === normalized) ?? null;
 }
@@ -184,17 +224,17 @@ export interface QuoteFilters {
   includeHidden?: boolean;
 }
 
-export function queryQuotes(
+export async function queryQuotes(
   filters: QuoteFilters = {},
   currentUserId: string | null = null
-): EnrichedQuote[] {
-  const store = readStore();
+): Promise<EnrichedQuote[]> {
+  const store = await loadStore();
   const qNorm = (filters.q ?? "").trim().toLowerCase();
   const source = filters.source ?? "all";
   const topic = (filters.topic ?? "").trim().toLowerCase();
   const era = (filters.era ?? "").trim().toLowerCase();
 
-  const list = store.quotes
+  return store.quotes
     .filter((item) => (filters.includeHidden ? true : item.status === "published"))
     .map((item) => enrichQuote(item, store, currentUserId))
     .filter((item) => {
@@ -216,15 +256,13 @@ export function queryQuotes(
       return true;
     })
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-  return list;
 }
 
-export function getQuoteOfTheDay(
+export async function getQuoteOfTheDay(
   currentUserId: string | null = null,
   dateOverride?: Date
-): EnrichedQuote | null {
-  const store = readStore();
+): Promise<EnrichedQuote | null> {
+  const store = await loadStore();
   const archiveQuotes = store.quotes.filter(
     (q) => q.status === "published" && q.sourceType === "archive"
   );
@@ -237,24 +275,24 @@ export function getQuoteOfTheDay(
   return enrichQuote(picked, store, currentUserId);
 }
 
-export function getQuoteById(
+export async function getQuoteById(
   id: string,
   currentUserId: string | null = null,
   allowHidden = false
-): EnrichedQuote | null {
-  const store = readStore();
+): Promise<EnrichedQuote | null> {
+  const store = await loadStore();
   const found = store.quotes.find((q) => q.id === id);
   if (!found) return null;
   if (!allowHidden && found.status !== "published") return null;
   return enrichQuote(found, store, currentUserId);
 }
 
-export function getRelatedQuotes(
+export async function getRelatedQuotes(
   target: EnrichedQuote,
   currentUserId: string | null = null,
   limit = 4
-): EnrichedQuote[] {
-  const all = queryQuotes({}, currentUserId).filter((q) => q.id !== target.id);
+): Promise<EnrichedQuote[]> {
+  const all = (await queryQuotes({}, currentUserId)).filter((q) => q.id !== target.id);
   const scored = all.map((candidate) => {
     const sharedTags = candidate.tags.filter((t) => target.tags.includes(t)).length;
     const sameAuthor = candidate.authorHref === target.authorHref ? 2 : 0;
@@ -268,10 +306,12 @@ export function getRelatedQuotes(
     .map((entry) => entry.candidate);
 }
 
-export function getAllFigures(filters?: { q?: string; era?: string; field?: string }): Array<
-  Figure & { quoteCount: number }
-> {
-  const store = readStore();
+export async function getAllFigures(filters?: {
+  q?: string;
+  era?: string;
+  field?: string;
+}): Promise<Array<Figure & { quoteCount: number }>> {
+  const store = await loadStore();
   const qNorm = (filters?.q ?? "").trim().toLowerCase();
   const eraNorm = (filters?.era ?? "").trim().toLowerCase();
   const fieldNorm = (filters?.field ?? "").trim().toLowerCase();
@@ -294,11 +334,11 @@ export function getAllFigures(filters?: { q?: string; era?: string; field?: stri
     });
 }
 
-export function getFigureBySlug(
+export async function getFigureBySlug(
   slug: string,
   currentUserId: string | null = null
-): { figure: Figure; quotes: EnrichedQuote[] } | null {
-  const store = readStore();
+): Promise<{ figure: Figure; quotes: EnrichedQuote[] } | null> {
+  const store = await loadStore();
   const figure = store.figures.find((f) => f.slug === slug);
   if (!figure) return null;
   const quotes = store.quotes
@@ -307,11 +347,11 @@ export function getFigureBySlug(
   return { figure, quotes };
 }
 
-export function getUserQuotesByUsername(
+export async function getUserQuotesByUsername(
   username: string,
   currentUserId: string | null = null
-): { profile: PublicProfile; quotes: EnrichedQuote[] } | null {
-  const store = readStore();
+): Promise<{ profile: PublicProfile; quotes: EnrichedQuote[] } | null> {
+  const store = await loadStore();
   const found = store.profiles.find(
     (p) => p.username.toLowerCase() === username.toLowerCase()
   );
@@ -333,11 +373,11 @@ export function getUserQuotesByUsername(
   return { profile: toPublicProfile(found), quotes };
 }
 
-export function getUserCollections(userId: string): {
+export async function getUserCollections(userId: string): Promise<{
   bookmarked: EnrichedQuote[];
   liked: EnrichedQuote[];
-} {
-  const store = readStore();
+}> {
+  const store = await loadStore();
   const bookmarkedIds = new Set(
     store.bookmarks.filter((b) => b.userId === userId).map((b) => b.quoteId)
   );
@@ -356,8 +396,8 @@ export function getUserCollections(userId: string): {
   };
 }
 
-export function getAdminReports(): EnrichedReport[] {
-  const store = readStore();
+export async function getAdminReports(): Promise<EnrichedReport[]> {
+  const store = await loadStore();
   return store.reports
     .map((r) => {
       const quote = store.quotes.find((q) => q.id === r.quoteId);
@@ -375,13 +415,30 @@ export function getAdminReports(): EnrichedReport[] {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
-export function registerProfile(input: {
+export async function registerProfile(input: {
   fullName: string;
   username: string;
   email: string;
   password: string;
-}): { ok: true; profile: PublicProfile } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true; profile: PublicProfile } | { ok: false; error: string }> {
+  const id = `usr-${crypto.randomUUID().slice(0, 8)}`;
+  const passHash = hashPassword(input.password);
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_register_profile", {
+      p_secret: sb.secret,
+      p_id: id,
+      p_username: input.username,
+      p_full_name: input.fullName,
+      p_email: input.email,
+      p_password_hash: passHash,
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: true; profile: PublicProfile } | { ok: false; error: string };
+  }
+
+  const store = readLocalStore();
   if (store.profiles.some((p) => p.email.toLowerCase() === input.email.toLowerCase())) {
     return { ok: false, error: "Alamat email ini sudah terdaftar." };
   }
@@ -392,30 +449,49 @@ export function registerProfile(input: {
   }
 
   const profile: Profile = {
-    id: `usr-${crypto.randomUUID().slice(0, 8)}`,
+    id,
     username: input.username,
     fullName: input.fullName,
     email: input.email,
-    passwordHash: hashPassword(input.password),
+    passwordHash: passHash,
     bio: "",
     role: "user",
     createdAt: new Date().toISOString(),
   };
 
   store.profiles.push(profile);
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true, profile: toPublicProfile(profile) };
 }
 
-export function insertCommunityQuote(input: {
+export async function insertCommunityQuote(input: {
   userId: string;
   content: string;
   sourceReference: string;
   tags: string[];
-}): Quote {
-  const store = readStore();
+}): Promise<Quote> {
+  const id = `q-usr-${crypto.randomUUID().slice(0, 8)}`;
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_insert_quote", {
+      p_secret: sb.secret,
+      p_id: id,
+      p_content: input.content,
+      p_source_type: "community",
+      p_figure_id: null,
+      p_user_id: input.userId,
+      p_source_reference: input.sourceReference || null,
+      p_tags: input.tags,
+    });
+    if (error || !data) {
+      throw new Error(error?.message || "Gagal menyimpan kutipan ke Supabase.");
+    }
+    return data as Quote;
+  }
+
+  const store = readLocalStore();
   const quote: Quote = {
-    id: `q-usr-${crypto.randomUUID().slice(0, 8)}`,
+    id,
     content: input.content,
     sourceType: "community",
     figureId: null,
@@ -427,19 +503,34 @@ export function insertCommunityQuote(input: {
     createdAt: new Date().toISOString(),
   };
   store.quotes.unshift(quote);
-  writeStore(store);
+  writeLocalStore(store);
   return quote;
 }
 
-export function editQuoteRecord(input: {
+export async function editQuoteRecord(input: {
   quoteId: string;
   actorId: string;
   isAdmin: boolean;
   content: string;
   sourceReference: string;
   tags: string[];
-}): { ok: true } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_edit_quote", {
+      p_secret: sb.secret,
+      p_quote_id: input.quoteId,
+      p_actor_id: input.actorId,
+      p_is_admin: input.isAdmin,
+      p_content: input.content,
+      p_source_reference: input.sourceReference || null,
+      p_tags: input.tags,
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: true } | { ok: false; error: string };
+  }
+
+  const store = readLocalStore();
   const target = store.quotes.find((q) => q.id === input.quoteId);
   if (!target) return { ok: false, error: "Kutipan tidak ditemukan." };
   if (!input.isAdmin && target.userId !== input.actorId) {
@@ -448,16 +539,28 @@ export function editQuoteRecord(input: {
   target.content = input.content;
   target.sourceReference = input.sourceReference || null;
   target.tags = input.tags;
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true };
 }
 
-export function deleteQuoteRecord(input: {
+export async function deleteQuoteRecord(input: {
   quoteId: string;
   actorId: string;
   isAdmin: boolean;
-}): { ok: true } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_delete_quote", {
+      p_secret: sb.secret,
+      p_quote_id: input.quoteId,
+      p_actor_id: input.actorId,
+      p_is_admin: input.isAdmin,
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: true } | { ok: false; error: string };
+  }
+
+  const store = readLocalStore();
   const target = store.quotes.find((q) => q.id === input.quoteId);
   if (!target) return { ok: false, error: "Kutipan tidak ditemukan." };
   if (!input.isAdmin && target.userId !== input.actorId) {
@@ -469,15 +572,26 @@ export function deleteQuoteRecord(input: {
   store.reports = store.reports.map((r) =>
     r.quoteId === input.quoteId ? { ...r, status: "resolved" } : r
   );
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true };
 }
 
-export function toggleQuoteLike(
+export async function toggleQuoteLike(
   userId: string,
   quoteId: string
-): { liked: boolean; likesCount: number } | null {
-  const store = readStore();
+): Promise<{ liked: boolean; likesCount: number } | null> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_toggle_like", {
+      p_secret: sb.secret,
+      p_user_id: userId,
+      p_quote_id: quoteId,
+    });
+    if (error) return null;
+    return data as { liked: boolean; likesCount: number } | null;
+  }
+
+  const store = readLocalStore();
   const quote = store.quotes.find((q) => q.id === quoteId);
   if (!quote) return null;
   const existingIdx = store.likes.findIndex(
@@ -493,15 +607,26 @@ export function toggleQuoteLike(
     quote.likesCount += 1;
     liked = true;
   }
-  writeStore(store);
+  writeLocalStore(store);
   return { liked, likesCount: quote.likesCount };
 }
 
-export function toggleQuoteBookmark(
+export async function toggleQuoteBookmark(
   userId: string,
   quoteId: string
-): { bookmarked: boolean } | null {
-  const store = readStore();
+): Promise<{ bookmarked: boolean } | null> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_toggle_bookmark", {
+      p_secret: sb.secret,
+      p_user_id: userId,
+      p_quote_id: quoteId,
+    });
+    if (error) return null;
+    return data as { bookmarked: boolean } | null;
+  }
+
+  const store = readLocalStore();
   const quote = store.quotes.find((q) => q.id === quoteId);
   if (!quote) return null;
   const existingIdx = store.bookmarks.findIndex(
@@ -515,20 +640,34 @@ export function toggleQuoteBookmark(
     store.bookmarks.push({ userId, quoteId, createdAt: new Date().toISOString() });
     bookmarked = true;
   }
-  writeStore(store);
+  writeLocalStore(store);
   return { bookmarked };
 }
 
-export function insertReport(input: {
+export async function insertReport(input: {
   quoteId: string;
   reporterId: string;
   reason: string;
-}): { ok: true; report: Report } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true; report: Report } | { ok: false; error: string }> {
+  const id = `rep-${crypto.randomUUID().slice(0, 8)}`;
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_insert_report", {
+      p_secret: sb.secret,
+      p_id: id,
+      p_quote_id: input.quoteId,
+      p_reporter_id: input.reporterId,
+      p_reason: input.reason,
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: true; report: Report } | { ok: false; error: string };
+  }
+
+  const store = readLocalStore();
   const quote = store.quotes.find((q) => q.id === input.quoteId);
   if (!quote) return { ok: false, error: "Kutipan tidak ditemukan." };
   const report: Report = {
-    id: `rep-${crypto.randomUUID().slice(0, 8)}`,
+    id,
     quoteId: input.quoteId,
     reporterId: input.reporterId,
     reason: input.reason,
@@ -536,17 +675,30 @@ export function insertReport(input: {
     createdAt: new Date().toISOString(),
   };
   store.reports.unshift(report);
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true, report };
 }
 
-export function updateReportAndQuoteStatus(input: {
+export async function updateReportAndQuoteStatus(input: {
   reportId: string;
   reportStatus: ReportStatus;
   quoteStatus?: QuoteStatus;
   deleteQuote?: boolean;
-}): { ok: true } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_moderate_report", {
+      p_secret: sb.secret,
+      p_report_id: input.reportId,
+      p_report_status: input.reportStatus,
+      p_quote_status: input.quoteStatus ?? null,
+      p_delete_quote: Boolean(input.deleteQuote),
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: true } | { ok: false; error: string };
+  }
+
+  const store = readLocalStore();
   const report = store.reports.find((r) => r.id === input.reportId);
   if (!report) return { ok: false, error: "Laporan tidak ditemukan." };
   report.status = input.reportStatus;
@@ -558,25 +710,43 @@ export function updateReportAndQuoteStatus(input: {
     const quote = store.quotes.find((q) => q.id === report.quoteId);
     if (quote) quote.status = input.quoteStatus;
   }
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true };
 }
 
-export function insertFigureRecord(input: {
+export async function insertFigureRecord(input: {
   name: string;
   era: string;
   lifespan: string;
   field: string;
   shortBio: string;
-}): { ok: true; figure: Figure } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true; figure: Figure } | { ok: false; error: string }> {
   const baseSlug = slugify(input.name);
   if (!baseSlug) return { ok: false, error: "Nama tokoh tidak valid." };
+  const id = `fig-${baseSlug}`;
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_insert_figure", {
+      p_secret: sb.secret,
+      p_id: id,
+      p_slug: baseSlug,
+      p_name: input.name,
+      p_era: input.era,
+      p_lifespan: input.lifespan,
+      p_field: input.field,
+      p_short_bio: input.shortBio,
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: true; figure: Figure } | { ok: false; error: string };
+  }
+
+  const store = readLocalStore();
   if (store.figures.some((f) => f.slug === baseSlug)) {
     return { ok: false, error: "Tokoh dengan nama tersebut sudah ada di arsip." };
   }
   const figure: Figure = {
-    id: `fig-${baseSlug}`,
+    id,
     slug: baseSlug,
     name: input.name,
     era: input.era,
@@ -586,22 +756,41 @@ export function insertFigureRecord(input: {
     portraitUrl: null,
   };
   store.figures.push(figure);
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true, figure };
 }
 
-export function insertArchiveQuoteRecord(input: {
+export async function insertArchiveQuoteRecord(input: {
   adminId: string;
   figureId: string;
   content: string;
   sourceReference: string;
   tags: string[];
-}): { ok: true; quote: Quote } | { ok: false; error: string } {
-  const store = readStore();
+}): Promise<{ ok: true; quote: Quote } | { ok: false; error: string }> {
+  const id = `q-arc-${crypto.randomUUID().slice(0, 8)}`;
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { data, error } = await sb.client.rpc("loka_insert_quote", {
+      p_secret: sb.secret,
+      p_id: id,
+      p_content: input.content,
+      p_source_type: "archive",
+      p_figure_id: input.figureId,
+      p_user_id: input.adminId,
+      p_source_reference: input.sourceReference || null,
+      p_tags: input.tags,
+    });
+    if (error || !data) {
+      return { ok: false, error: error?.message || "Gagal menambah kutipan arsip." };
+    }
+    return { ok: true, quote: data as Quote };
+  }
+
+  const store = readLocalStore();
   const fig = store.figures.find((f) => f.id === input.figureId);
   if (!fig) return { ok: false, error: "Tokoh arsip tidak ditemukan." };
   const quote: Quote = {
-    id: `q-arc-${crypto.randomUUID().slice(0, 8)}`,
+    id,
     content: input.content,
     sourceType: "archive",
     figureId: fig.id,
@@ -613,6 +802,6 @@ export function insertArchiveQuoteRecord(input: {
     createdAt: new Date().toISOString(),
   };
   store.quotes.unshift(quote);
-  writeStore(store);
+  writeLocalStore(store);
   return { ok: true, quote };
 }

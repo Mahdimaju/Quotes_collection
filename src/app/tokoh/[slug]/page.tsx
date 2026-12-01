@@ -20,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const data = getFigureBySlug(slug);
+  const data = await getFigureBySlug(slug);
   if (!data) {
     return { title: "Tokoh Tidak Ditemukan" };
   }
@@ -37,7 +37,7 @@ async function FigureDetailContent({
 }) {
   await connection();
   const [{ slug }, userId] = await Promise.all([params, getSessionUserId()]);
-  const data = getFigureBySlug(slug, userId);
+  const data = await getFigureBySlug(slug, userId);
   if (!data) notFound();
 
   const { figure, quotes } = data;

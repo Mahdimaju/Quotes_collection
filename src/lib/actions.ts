@@ -53,7 +53,7 @@ export async function loginAction(
     return { ok: false, error: parsed.error.issues[0]?.message || "Input tidak valid." };
   }
 
-  const profile = getProfileByEmail(parsed.data.email);
+  const profile = await getProfileByEmail(parsed.data.email);
   if (!profile || !verifyPassword(parsed.data.password, profile.passwordHash)) {
     return { ok: false, error: "Email atau kata sandi tidak sesuai." };
   }
@@ -78,7 +78,7 @@ export async function registerAction(
     return { ok: false, error: parsed.error.issues[0]?.message || "Input tidak valid." };
   }
 
-  const created = registerProfile(parsed.data);
+  const created = await registerProfile(parsed.data);
   if (!created.ok) {
     return { ok: false, error: created.error };
   }
@@ -89,7 +89,7 @@ export async function registerAction(
 }
 
 export async function loginDemoAdminAction(formData: FormData): Promise<void> {
-  const profile = getProfileByEmail(DEMO_ADMIN_EMAIL);
+  const profile = await getProfileByEmail(DEMO_ADMIN_EMAIL);
   if (!profile) {
     redirect("/masuk");
   }
@@ -113,7 +113,7 @@ export async function createQuoteAction(
   if (!userId) {
     return { ok: false, error: "Silakan masuk terlebih dahulu untuk menerbitkan kutipan." };
   }
-  const profile = getProfileById(userId);
+  const profile = await getProfileById(userId);
   if (!profile) {
     return { ok: false, error: "Sesi akun tidak ditemukan. Silakan masuk ulang." };
   }
@@ -139,7 +139,7 @@ export async function createQuoteAction(
     return { ok: false, error: parsed.error.issues[0]?.message || "Periksa kembali isian kutipan." };
   }
 
-  const created = insertCommunityQuote({
+  const created = await insertCommunityQuote({
     userId,
     content: parsed.data.content,
     sourceReference: parsed.data.sourceReference,
@@ -154,7 +154,7 @@ export async function createQuoteAction(
 export async function updateQuoteAction(formData: FormData): Promise<ActionResult> {
   const userId = await getSessionUserId();
   if (!userId) return { ok: false, error: "Silakan masuk terlebih dahulu." };
-  const profile = getProfileById(userId);
+  const profile = await getProfileById(userId);
   if (!profile) return { ok: false, error: "Sesi tidak valid." };
 
   const rawTags = formData
@@ -172,7 +172,7 @@ export async function updateQuoteAction(formData: FormData): Promise<ActionResul
     return { ok: false, error: parsed.error.issues[0]?.message || "Periksa isian Anda." };
   }
 
-  const res = editQuoteRecord({
+  const res = await editQuoteRecord({
     quoteId: parsed.data.quoteId,
     actorId: userId,
     isAdmin: profile.role === "admin",
@@ -191,10 +191,10 @@ export async function updateQuoteAction(formData: FormData): Promise<ActionResul
 export async function deleteQuoteAction(quoteId: string): Promise<ActionResult> {
   const userId = await getSessionUserId();
   if (!userId) return { ok: false, error: "Silakan masuk terlebih dahulu." };
-  const profile = getProfileById(userId);
+  const profile = await getProfileById(userId);
   if (!profile) return { ok: false, error: "Sesi tidak valid." };
 
-  const res = deleteQuoteRecord({
+  const res = await deleteQuoteRecord({
     quoteId,
     actorId: userId,
     isAdmin: profile.role === "admin",
@@ -215,7 +215,7 @@ export async function toggleLikeAction(
   if (!userId) {
     return { ok: false, requiresAuth: true };
   }
-  const result = toggleQuoteLike(userId, quoteId);
+  const result = await toggleQuoteLike(userId, quoteId);
   if (!result) return { ok: false };
   revalidatePath("/");
   revalidatePath("/koleksi");
@@ -230,7 +230,7 @@ export async function toggleBookmarkAction(
   if (!userId) {
     return { ok: false, requiresAuth: true };
   }
-  const result = toggleQuoteBookmark(userId, quoteId);
+  const result = await toggleQuoteBookmark(userId, quoteId);
   if (!result) return { ok: false };
   revalidatePath("/");
   revalidatePath("/koleksi");
@@ -250,7 +250,7 @@ export async function reportQuoteAction(
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message || "Alasan laporan tidak valid." };
   }
-  const res = insertReport({
+  const res = await insertReport({
     quoteId: parsed.data.quoteId,
     reporterId: userId,
     reason: parsed.data.reason,
@@ -266,27 +266,27 @@ export async function moderateReportAction(
 ): Promise<ActionResult> {
   const userId = await getSessionUserId();
   if (!userId) return { ok: false, error: "Akses ditolak." };
-  const profile = getProfileById(userId);
+  const profile = await getProfileById(userId);
   if (!profile || profile.role !== "admin") {
     return { ok: false, error: "Hanya kurator admin yang dapat memproses laporan." };
   }
 
   const res =
     decision === "dismiss"
-      ? updateReportAndQuoteStatus({ reportId, reportStatus: "dismissed" })
+      ? await updateReportAndQuoteStatus({ reportId, reportStatus: "dismissed" })
       : decision === "hide"
-        ? updateReportAndQuoteStatus({
+        ? await updateReportAndQuoteStatus({
             reportId,
             reportStatus: "resolved",
             quoteStatus: "hidden",
           })
         : decision === "restore"
-          ? updateReportAndQuoteStatus({
+          ? await updateReportAndQuoteStatus({
               reportId,
               reportStatus: "resolved",
               quoteStatus: "published",
             })
-          : updateReportAndQuoteStatus({
+          : await updateReportAndQuoteStatus({
               reportId,
               reportStatus: "resolved",
               deleteQuote: true,
@@ -304,7 +304,7 @@ export async function createFigureAction(
 ): Promise<ActionResult> {
   const userId = await getSessionUserId();
   if (!userId) return { ok: false, error: "Akses ditolak." };
-  const profile = getProfileById(userId);
+  const profile = await getProfileById(userId);
   if (!profile || profile.role !== "admin") {
     return { ok: false, error: "Hanya kurator admin yang dapat menambahkan tokoh." };
   }
@@ -320,7 +320,7 @@ export async function createFigureAction(
     return { ok: false, error: parsed.error.issues[0]?.message || "Data tokoh belum lengkap." };
   }
 
-  const res = insertFigureRecord(parsed.data);
+  const res = await insertFigureRecord(parsed.data);
   if (!res.ok) return { ok: false, error: res.error };
   revalidatePath("/tokoh");
   revalidatePath("/admin");
@@ -333,7 +333,7 @@ export async function createArchiveQuoteAction(
 ): Promise<ActionResult> {
   const userId = await getSessionUserId();
   if (!userId) return { ok: false, error: "Akses ditolak." };
-  const profile = getProfileById(userId);
+  const profile = await getProfileById(userId);
   if (!profile || profile.role !== "admin") {
     return { ok: false, error: "Hanya kurator admin yang dapat menambah kutipan arsip." };
   }
@@ -353,7 +353,7 @@ export async function createArchiveQuoteAction(
     return { ok: false, error: parsed.error.issues[0]?.message || "Data kutipan arsip belum valid." };
   }
 
-  const res = insertArchiveQuoteRecord({
+  const res = await insertArchiveQuoteRecord({
     adminId: userId,
     figureId: parsed.data.figureId,
     content: parsed.data.content,

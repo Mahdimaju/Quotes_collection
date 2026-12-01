@@ -6,12 +6,22 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";
 
   if (!q) {
-    const figures = getAllFigures().slice(0, 5);
-    const quotes = queryQuotes({}).slice(0, 5);
-    return NextResponse.json({ figures, quotes });
+    const [allFigures, allQuotes] = await Promise.all([
+      getAllFigures(),
+      queryQuotes({}),
+    ]);
+    return NextResponse.json({
+      figures: allFigures.slice(0, 5),
+      quotes: allQuotes.slice(0, 5),
+    });
   }
 
-  const figures = getAllFigures({ q }).slice(0, 5);
-  const quotes = queryQuotes({ q }).slice(0, 6);
-  return NextResponse.json({ figures, quotes });
+  const [matchedFigures, matchedQuotes] = await Promise.all([
+    getAllFigures({ q }),
+    queryQuotes({ q }),
+  ]);
+  return NextResponse.json({
+    figures: matchedFigures.slice(0, 5),
+    quotes: matchedQuotes.slice(0, 6),
+  });
 }
