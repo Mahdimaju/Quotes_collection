@@ -23,10 +23,13 @@ export function NavbarClient({ user }: NavbarClientProps) {
   const pathname = usePathname();
   const { theme, mounted, toggleTheme } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const [accountMenuPath, setAccountMenuPath] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const accountRef = useRef<HTMLDivElement | null>(null);
+
+  const mobileMenuOpen = mobileMenuPath === pathname;
+  const accountMenuOpen = accountMenuPath === pathname;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -36,11 +39,11 @@ export function NavbarClient({ user }: NavbarClientProps) {
       }
       if (event.key === "Escape") {
         if (mobileMenuOpen) {
-          setMobileMenuOpen(false);
+          setMobileMenuPath(null);
           menuButtonRef.current?.focus();
         }
         if (accountMenuOpen) {
-          setAccountMenuOpen(false);
+          setAccountMenuPath(null);
         }
       }
     }
@@ -55,17 +58,12 @@ export function NavbarClient({ user }: NavbarClientProps) {
         accountRef.current &&
         !accountRef.current.contains(event.target as Node)
       ) {
-        setAccountMenuOpen(false);
+        setAccountMenuPath(null);
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [accountMenuOpen]);
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-    setAccountMenuOpen(false);
-  }, [pathname]);
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
@@ -176,7 +174,9 @@ export function NavbarClient({ user }: NavbarClientProps) {
               <div ref={accountRef} className="relative hidden md:block">
                 <button
                   type="button"
-                  onClick={() => setAccountMenuOpen((o) => !o)}
+                  onClick={() =>
+                    setAccountMenuPath((p) => (p === pathname ? null : pathname))
+                  }
                   aria-expanded={accountMenuOpen}
                   aria-haspopup="menu"
                   aria-label={`Menu akun ${user.fullName}`}
@@ -252,7 +252,9 @@ export function NavbarClient({ user }: NavbarClientProps) {
             <button
               ref={menuButtonRef}
               type="button"
-              onClick={() => setMobileMenuOpen((o) => !o)}
+              onClick={() =>
+                setMobileMenuPath((p) => (p === pathname ? null : pathname))
+              }
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               className="editorial-transition inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[0.8125rem] font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] md:hidden"

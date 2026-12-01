@@ -1,28 +1,45 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { registerHooks } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// Resolve extensionless relative TS imports in Node 24 without adding test dependencies
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      !path.extname(specifier) &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const tsPath = path.resolve(parentDir, `${specifier}.ts`);
+      if (fs.existsSync(tsPath)) {
+        return { url: pathToFileURL(tsPath).href, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "loka-hikmah-test-"));
 process.env.LOKA_STORE_PATH = path.join(tmpDir, "store.json");
 
-const {
-  createQuoteSchema,
-  registerSchema,
-} = await import("../src/lib/validation.ts");
+const { createQuoteSchema, registerSchema } = await import("../src/lib/validation.ts");
 const {
   checkQuoteRateLimit,
   hashPassword,
   signSessionToken,
   verifyPassword,
   verifySessionToken,
-} = await import("../src/lib/auth.ts");
+} = await import("../src/lib/crypto.ts");
 const {
   deleteQuoteRecord,
   editQuoteRecord,
-  getAllFigures,
   getAdminReports,
+  getAllFigures,
   getQuoteOfTheDay,
   getUserCollections,
   insertCommunityQuote,
@@ -139,7 +156,6 @@ test("archive seeding, user quotes CRUD, likes, bookmarks, and moderation work e
   });
   assert.equal(delRes.ok, true);
 
-  // Rate limit allows 5 rapid calls, rejects the 6th
   for (let i = 0; i < 5; i++) {
     assert.equal(checkQuoteRateLimit("rate-user-1", 5, 60_000), true);
   }

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { hashPassword } from "./auth";
+import { hashPassword } from "./crypto";
 import { SEED_CURATOR_ID, SEED_FIGURES, SEED_QUOTES } from "./seed";
 import type {
   EnrichedQuote,
@@ -51,13 +51,13 @@ function createInitialStore(): StoreData {
 
 export function readStore(): StoreData {
   const storePath = getStorePath();
-  if (!fs.existsSync(storePath)) {
+  if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
     const initial = createInitialStore();
     writeStore(initial);
     return initial;
   }
   try {
-    const raw = fs.readFileSync(storePath, "utf8");
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, "utf8");
     const parsed = JSON.parse(raw) as StoreData;
     if (!parsed || !Array.isArray(parsed.quotes) || !Array.isArray(parsed.figures)) {
       const initial = createInitialStore();
